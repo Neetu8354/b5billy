@@ -226,6 +226,14 @@ export function MediaComposer({ kind, file, onSend, onCancel, sending }) {
       <div onClick={(e) => e.stopPropagation()} style={{ maxWidth: "90vw", maxHeight: "60vh" }}>
         {kind === "video" ? (
           <video src={url} controls playsInline style={{ maxWidth: "100%", maxHeight: "55vh", borderRadius: 8 }} />
+        ) : kind === "doc" ? (
+          <div style={{ background: "#fff", borderRadius: 12, padding: "18px 22px", display: "flex", alignItems: "center", gap: 12, maxWidth: "80vw" }}>
+            <i className="fas fa-file" style={{ fontSize: 30, color: "#c23a10" }} />
+            <div style={{ color: "#111", minWidth: 0 }}>
+              <div style={{ fontWeight: 600, fontSize: 14, wordBreak: "break-all" }}>{file.name}</div>
+              <div style={{ fontSize: 12, color: "#777" }}>{file.size >= 1048576 ? `${(file.size / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(file.size / 1024))} KB`}</div>
+            </div>
+          </div>
         ) : (
           <img src={url} alt="" style={{ maxWidth: "100%", maxHeight: "55vh", borderRadius: 8 }} />
         )}
@@ -266,6 +274,17 @@ export function MediaComposer({ kind, file, onSend, onCancel, sending }) {
   );
 }
 
+/* ---------- document bubble ---------- */
+export function DocMsg({ m }) {
+  return (
+    <a className="wa-doc" href={m.doc_file} target="_blank" rel="noopener noreferrer" onClick={(e) => e.stopPropagation()}>
+      <i className="fas fa-file" />
+      <span>{m.doc_name || "Document"}</span>
+      <i className="fas fa-download wa-doc-dl" />
+    </a>
+  );
+}
+
 /* ---------- bottom action sheet ---------- */
 export function Sheet({ items, onClose }) {
   return (
@@ -286,24 +305,22 @@ export function Sheet({ items, onClose }) {
 }
 
 /* ---------- drag & drop media (shared by user chat + admin console) ---------- */
-export const MEDIA_LIMITS = { image: 5 * 1024 * 1024, video: 200 * 1024 * 1024 };
+export const MEDIA_LIMITS = { image: 5 * 1024 * 1024, video: 200 * 1024 * 1024, doc: 20 * 1024 * 1024 };
 
-/* FileList -> { items:[{kind,file}], error } — drops non image/video files and
-   reports oversize ones with a ready-to-show message. */
+/* FileList -> { items:[{kind,file}], error } — images/videos keep their kind,
+   everything else becomes a doc; oversize files reported with a ready-to-show
+   message. */
 export function splitMedia(files) {
   const items = [];
-  let skipped = 0;
   let tooBig = null;
   for (const f of Array.from(files || [])) {
-    const kind = f.type?.startsWith("image/") ? "image" : f.type?.startsWith("video/") ? "video" : null;
-    if (!kind) { skipped++; continue; }
+    const kind = f.type?.startsWith("image/") ? "image" : f.type?.startsWith("video/") ? "video" : "doc";
     if (f.size > MEDIA_LIMITS[kind]) { tooBig = kind; continue; }
     items.push({ kind, file: f });
   }
-  let error = null;
-  if (tooBig) error = tooBig === "image" ? "Image is over 5MB" : "Video is over 200MB";
-  else if (skipped && !items.length) error = "Only images and videos can be sent";
-  else if (skipped) error = "Some files were skipped — only images and videos can be sent";
+  const error = tooBig
+    ? tooBig === "image" ? "Image is over 5MB" : tooBig === "video" ? "Video is over 200MB" : "File is over 20MB"
+    : null;
   return { items, error };
 }
 

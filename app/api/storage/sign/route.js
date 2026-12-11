@@ -6,7 +6,7 @@ import { b2On, b2SignUpload, VIDEO_LIMIT_B2 } from "@/lib/storage";
 
 export const dynamic = "force-dynamic";
 
-const LIMITS = { image: 5 * 1024 * 1024, video: 50 * 1024 * 1024, audio: 15 * 1024 * 1024 };
+const LIMITS = { image: 5 * 1024 * 1024, video: 50 * 1024 * 1024, audio: 15 * 1024 * 1024, doc: 20 * 1024 * 1024 };
 const EXT = {
   "image/jpeg": ".jpg", "image/png": ".png", "image/webp": ".webp", "image/gif": ".gif",
   "video/mp4": ".mp4", "video/webm": ".webm", "video/quicktime": ".mov",
@@ -26,7 +26,8 @@ export async function POST(req) {
   if (!limit) return Response.json({ success: false, error: "Bad kind" }, { status: 400 });
   if (Number(b.size) > limit) return Response.json({ success: false, error: "File too large" }, { status: 400 });
   const mime = String(b.mime || "") || "application/octet-stream";
-  const ext = EXT[mime] || path.extname(String(b.name || "")).toLowerCase() || ".bin";
+  let ext = EXT[mime] || path.extname(String(b.name || "")).toLowerCase();
+  if (!/^\.[a-z0-9]{1,10}$/.test(ext)) ext = ".bin";
   if (kind === "video" && b2On) {
     const signed = b2SignUpload(crypto.randomBytes(12).toString("hex") + ext, mime);
     if (!signed) return Response.json({ success: false, error: "Sign failed" }, { status: 500 });

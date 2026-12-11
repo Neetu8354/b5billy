@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { CALL_CSS, CallOverlay, useVoiceCall } from "@/components/CallUI";
 import {
-  Tick, MsgText, StickerMsg, VoicePlayer, CallEventRow, EmojiGrid, StickerPicker,
+  Tick, MsgText, StickerMsg, VoicePlayer, CallEventRow, DocMsg, EmojiGrid, StickerPicker,
   ImageViewer, MediaComposer, MEDIA_LIMITS, splitMedia, useFileDrop, DropOverlay,
 } from "@/components/ChatBits";
 import { api, fmtTime, fmtDay, fmtAgo, sfx, isSticker, callInfo, avatarFor, subscribePush, downloadContact } from "@/lib/client";
@@ -170,6 +170,7 @@ html, body { height:100%; overscroll-behavior:none; }
 .wa-ia-btn.mic { color:#e74c3c; }
 .wa-ia-btn.attach { color:#3498db; }
 .wa-ia-btn.video { color:#9b59b6; }
+.wa-ia-btn.doc { color:#e67e22; }
 .wa-ia-btn.recording { background:#e74c3c; color:#fff; animation:waPulse 1s infinite; }
 @keyframes waPulse { 0%,100%{transform:scale(1)} 50%{transform:scale(1.08)} }
 .wa-rec-bar { position:fixed; bottom:76px; left:50%; transform:translateX(-50%); background:#e74c3c; color:#fff; padding:10px 20px; border-radius:24px; font-size:13px; font-weight:600; display:flex; align-items:center; gap:10px; z-index:100; }
@@ -187,6 +188,10 @@ html, body { height:100%; overscroll-behavior:none; }
 .wa-emoji-picker button { background:none; border:none; font-size:20px; cursor:pointer; padding:6px; border-radius:6px; }
 .wa-img { max-width:220px; max-height:220px; width:100%; height:auto; border-radius:6px; margin-top:4px; display:block; cursor:pointer; object-fit:cover; }
 .wa-vid { max-width:240px; max-height:240px; width:100%; border-radius:6px; margin-top:4px; display:block; }
+.wa-doc { display:flex; align-items:center; gap:9px; background:rgba(0,0,0,0.06); border-radius:8px; padding:9px 11px; margin-top:4px; text-decoration:none; color:#111b21; max-width:260px; }
+.wa-doc i { color:#c23a10; font-size:20px; flex-shrink:0; }
+.wa-doc span { font-size:13px; word-break:break-all; flex:1; min-width:0; }
+.wa-doc .wa-doc-dl { font-size:14px; color:#667781; }
 .wa-link { color:#027eb5; text-decoration:underline; word-break:break-all; }
 .wa-lp { display:block; margin-top:6px; background:rgba(0,0,0,0.06); border-radius:8px; overflow:hidden; text-decoration:none; color:inherit; max-width:260px; }
 .wa-lp-img { width:100%; height:120px; object-fit:cover; display:block; background:#ddd; }
@@ -343,6 +348,7 @@ function Console() {
   const taRef = useRef(null);
   const imgRef = useRef(null);
   const vidRef = useRef(null);
+  const docRef = useRef(null);
   const typingTimer = useRef(null);
   const typingSent = useRef(0);
   const toastTimer = useRef(null);
@@ -576,6 +582,7 @@ function Console() {
       fd.append("stored_name", sign.name);
       if (sign.provider) fd.append("provider", sign.provider);
       fd.append("caption", caption || "");
+      if (kind === "doc") fd.append("doc_name", file.name || "");
       fd.append("userId", String(uid));
       if (replyTo) fd.append("reply_to", JSON.stringify(replyTo.id));
       const xhr = new XMLHttpRequest();
@@ -592,6 +599,7 @@ function Console() {
     fd.append("kind", kind);
     fd.append("file", file);
     fd.append("caption", caption || "");
+    if (kind === "doc") fd.append("doc_name", file.name || "");
     fd.append("userId", String(uid));
     if (replyTo) fd.append("reply_to", JSON.stringify(replyTo.id));
     const xhr = new XMLHttpRequest();
@@ -626,7 +634,7 @@ function Console() {
 
   const pickFile = (kind, file) => {
     if (!file) return;
-    if (file.size > MEDIA_LIMITS[kind]) return showToast(kind === "image" ? "Image > 5MB" : "Video > 200MB", "error");
+    if (file.size > MEDIA_LIMITS[kind]) return showToast(kind === "image" ? "Image > 5MB" : kind === "video" ? "Video > 200MB" : "File > 20MB", "error");
     enqueueMedia([file]);
   };
 
@@ -746,7 +754,7 @@ function Console() {
         continue;
       }
       const sticker = isSticker(m.message);
-      const plain = m.message && !sticker && !m.image && !m.video_file && !m.audio_file;
+      const plain = m.message && !sticker && !m.image && !m.video_file && !m.audio_file && !m.doc_file;
       const replySrc = m.reply_to != null ? msgs.find((x) => x.id === m.reply_to) : null;
       out.push(
         <div key={m.id} className={`wa-msg-row ${side} ${tail ? "tail" : ""}`}>
@@ -769,6 +777,7 @@ function Console() {
             {m.image ? <img className="wa-img" src={m.image} alt="" onClick={(e) => { e.stopPropagation(); setViewer({ src: m.image, caption: m.message }); }} /> : null}
             {m.video_file ? <video className="wa-vid" controls preload="metadata" playsInline src={m.video_file} /> : null}
             {m.audio_file ? <VoicePlayer src={m.audio_file} /> : null}
+            {m.doc_file ? <DocMsg m={m} /> : null}
             <div className="wa-meta">
               {m.edited_at ? <span className="wa-edited">edited</span> : null}
               <span suppressHydrationWarning>{fmtTime(m.created_at)}</span>
@@ -956,6 +965,9 @@ function Console() {
                   <button className="wa-ia-btn video" title="Video" onClick={() => vidRef.current?.click()}>
                     <i className="fas fa-video" />
                   </button>
+                  <button className="wa-ia-btn doc" title="Document" onClick={() => docRef.current?.click()}>
+                    <i className="fas fa-file" />
+                  </button>
                 </div>
                 <div className="wa-input-wrap">
                   <textarea
@@ -977,6 +989,7 @@ function Console() {
               </div>
               <input ref={imgRef} type="file" accept="image/*" hidden onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) pickFile("image", f); }} />
               <input ref={vidRef} type="file" accept="video/*" hidden onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) pickFile("video", f); }} />
+              <input ref={docRef} type="file" hidden onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) pickFile("doc", f); }} />
               {composer && (
                 <MediaComposer
                   kind={composer.kind}
@@ -1062,5 +1075,6 @@ function prev(m) {
   if (m.image) return "📷 Photo";
   if (m.video_file) return "🎥 Video";
   if (m.audio_file) return "🎤 Voice message";
+  if (m.doc_file) return `📄 ${m.doc_name || "Document"}`;
   return m.message || "";
 }
