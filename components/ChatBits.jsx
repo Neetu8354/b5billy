@@ -286,7 +286,7 @@ export function Sheet({ items, onClose }) {
 }
 
 /* ---------- drag & drop media (shared by user chat + admin console) ---------- */
-export const MEDIA_LIMITS = { image: 5 * 1024 * 1024, video: 50 * 1024 * 1024 };
+export const MEDIA_LIMITS = { image: 5 * 1024 * 1024, video: 200 * 1024 * 1024 };
 
 /* FileList -> { items:[{kind,file}], error } — drops non image/video files and
    reports oversize ones with a ready-to-show message. */
@@ -301,7 +301,7 @@ export function splitMedia(files) {
     items.push({ kind, file: f });
   }
   let error = null;
-  if (tooBig) error = tooBig === "image" ? "Image is over 5MB" : "Video is over 50MB";
+  if (tooBig) error = tooBig === "image" ? "Image is over 5MB" : "Video is over 200MB";
   else if (skipped && !items.length) error = "Only images and videos can be sent";
   else if (skipped) error = "Some files were skipped — only images and videos can be sent";
   return { items, error };
